@@ -947,6 +947,8 @@ extension MCPServer {
         if name == "history_search" { historySearch(arguments, completion: completion); return }
         if name == "browser_headers" { browserHeaders(arguments, owner: owner, agentName: agentName, completion: completion); return }
         if name == "folder_create" { folderCreate(arguments, completion: completion); return }
+        if name == "folder_delete" { folderDelete(arguments, completion: completion); return }
+        if name == "folder_rename" { folderRename(arguments, completion: completion); return }
         // A tab in a profile closed to agents is as unknown as a closed one (Discussion #1183).
         guard let text = arguments["tabId"] as? String, let id = UUID(uuidString: text) else {
             reject(.tabUnavailable, MCPProtocol.unknownTab); return
@@ -1765,7 +1767,7 @@ extension MCPServer {
     }
 
     /// page_batch says nothing itself: each of its steps does (batch()).
-    private static let quietTools: Set<String> = ["site_notes", "tab_show", "tab_move", "tab_update", "folder_create", "page_dialog", "page_batch", "tab_handoff"]
+    private static let quietTools: Set<String> = ["site_notes", "tab_show", "tab_move", "tab_update", "folder_create", "folder_delete", "folder_rename", "page_dialog", "page_batch", "tab_handoff"]
 
     private func noteActivity(agent: String, agentID: String? = nil, session: UUID, tool: String, arguments: [String: Any]) {
         guard let app else { return }
@@ -2176,6 +2178,65 @@ extension MCPServer {
             app.store.moveItem(id, to: folder.id, index: nil)
         }
         completion((try? MCPCDP.content(["folder": folder.displayTitle, "space": space.title, "tabs": ids.count])) ?? MCPProtocol.content("{}"))
+    }
+
+    /// The folder an agent names in a space it may use, or the reply that lists the space's folders (folder_delete, folder_rename).
+    private func agentFolder(_ arguments: [String: Any]) -> (folder: SidebarItem, space: Space)? {
+        guard let app else { return nil }
+        let found = space(named: arguments["space"] as? String, window: app.store.lastNormalWindowID)
+        if found.error != nil { return nil }
+        guard let space = app.store.space(found.id), let name = arguments["name"] as? String else { return nil }
+        guard let folder = folders(in: found.id).first(where: { $0.displayTitle.localizedCaseInsensitiveCompare(name) == .orderedSame }) else { return nil }
+        return (folder, space)
+    }
+
+    /// Why agentFolder found nothing: the space's error, or the folders the space has.
+    private func agentFolderMissing(_ arguments: [String: Any]) -> String {
+        guard let app else { return "Browser is unavailable" }
+        let found = space(named: arguments["space"] as? String, window: app.store.lastNormalWindowID)
+        if let error = found.error { return error }
+        let name = arguments["name"] as? String ?? ""
+        let all = folders(in: found.id)
+        return "No folder is called \(name) in \(app.store.space(found.id)?.title ?? "this space"). Folders: "
+            + (all.isEmpty ? "none" : all.map(\.displayTitle).joined(separator: ", ")) + "."
+    }
+
+    /// folder_delete (#2133): never closes or archives a tab (AgentFolderRemoval). Rows moved to Today keep their order.
+    private func folderDelete(_ arguments: [String: Any], completion: @escaping ([String: Any]) -> Void) {
+        guard let app else { return }
+        guard let (folder, space) = agentFolder(arguments) else {
+            completion(MCPProtocol.content(agentFolderMissing(arguments), failed: true)); return
+        }
+        let store = app.store
+        let inside = store.children(of: folder.id)
+        let rows = inside.filter { !$0.isFolder }
+        let plan = AgentFolderRemoval.plan(name: folder.displayTitle, rows: rows.count, subfolders: inside.count - rows.count,
+                                           live: folder.isLiveFolder, tabs: arguments["tabs"] as? String)
+        if case .refuse(let why) = plan { completion(MCPProtocol.content(why, failed: true)); return }
+        if plan == .moveRowsToTodayThenDelete {
+            for (i, row) in rows.enumerated() { store.moveItem(row.id, to: space.todayContainerID, index: i) }
+        }
+        guard store.children(of: folder.id).isEmpty else {
+            completion(MCPProtocol.content("\(folder.displayTitle) couldn't be emptied; nothing was deleted.", failed: true)); return
+        }
+        store.deleteFolder(folder.id)
+        completion((try? MCPCDP.content(["status": "deleted", "folder": folder.displayTitle, "space": space.title,
+                                         "movedToToday": plan == .moveRowsToTodayThenDelete ? rows.count : 0])) ?? MCPProtocol.content("{}"))
+    }
+
+    /// folder_rename (#2133): as the folder's Rename does.
+    private func folderRename(_ arguments: [String: Any], completion: @escaping ([String: Any]) -> Void) {
+        guard let app else { return }
+        guard let (folder, space) = agentFolder(arguments) else {
+            completion(MCPProtocol.content(agentFolderMissing(arguments), failed: true)); return
+        }
+        let name = MCPProtocol.label(arguments["newName"] as? String ?? "")
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            completion(MCPProtocol.content("newName can't be empty.", failed: true)); return
+        }
+        app.store.rename(folder.id, to: name)
+        completion((try? MCPCDP.content(["status": "renamed", "folder": app.store.item(folder.id)?.displayTitle ?? name,
+                                         "space": space.title])) ?? MCPProtocol.content("{}"))
     }
 
     private func tabMove(_ id: UUID, _ arguments: [String: Any], completion: @escaping ([String: Any]) -> Void) {

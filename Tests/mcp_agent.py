@@ -554,9 +554,9 @@ try:
     check("dismissing the re-prompted agent closes its connection", eventually(lambda: auto.proc.poll() is not None))
 
     advertised = client.call("tools/list")["result"]["tools"]
-    check("38 tools advertised (history off)", len(advertised) == 38 and any(t["name"] == "page_mock" for t in advertised) and any(t["name"] == "tab_handoff" for t in advertised) and any(t["name"] == "browser_headers" for t in advertised), [tool["name"] for tool in advertised])
+    check("40 tools advertised (history off)", len(advertised) == 40 and any(t["name"] == "folder_delete" for t in advertised) and any(t["name"] == "folder_rename" for t in advertised) and any(t["name"] == "page_mock" for t in advertised) and any(t["name"] == "tab_handoff" for t in advertised) and any(t["name"] == "browser_headers" for t in advertised), [tool["name"] for tool in advertised])
     command("cra://debug?mcpScripts=off")
-    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 35)
+    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 37)
     off_names = [t["name"] for t in client.call("tools/list")["result"]["tools"]]
     check("script-gated tools are off unless the user turns scripts on",
           "page_evaluate" not in off_names and "page_mock" not in off_names and "browser_headers" not in off_names
@@ -564,7 +564,7 @@ try:
           and "page_mock is off" in failure(client.tool("page_mock", tabId="x", action="list"))
           and "browser_headers is off" in failure(client.tool("browser_headers", action="list")))
     command("cra://debug?mcpScripts=on")
-    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 38)
+    eventually(lambda: len(client.call("tools/list")["result"]["tools"]) == 40)
     def js(tab, expression):
         return value(client.tool("page_evaluate", tabId=tab, expression=expression))["result"].get("value")
     def events(tab):
@@ -2074,6 +2074,19 @@ try:
     check("and wakes it in the background", eventually(lambda: row()["loaded"]))
     value(client.tool("tab_move", tabId=spare, section="today"))
     check("tab_move unpins it again", row()["section"] == "today" and "folder" not in row())
+    # GitHub #2133: an agent tidies the folders it made, and never closes a tab doing it.
+    value(client.tool("folder_rename", name="Agent work", newName="Agent done"))
+    value(client.tool("tab_move", tabId=spare, folder="Agent done"))
+    check("folder_rename renames the folder", row().get("folder") == "Agent done")
+    held = failure(client.tool("folder_delete", name="Agent done"))
+    check("folder_delete leaves a folder that still holds tabs", "tabs=\"today\"" in held and row().get("folder") == "Agent done", held)
+    gone = value(client.tool("folder_delete", name="Agent done", tabs="today"))
+    check("with tabs=today its tabs move to Today and the folder goes",
+          gone.get("movedToToday") == 1 and row()["section"] == "today" and "folder" not in row()
+          and "No folder is called" in failure(client.tool("tab_move", tabId=spare, folder="Agent done")), gone)
+    value(client.tool("folder_create", name="Empty one"))
+    check("an empty folder goes", value(client.tool("folder_delete", name="Empty one"))["status"] == "deleted")
+    check("an unknown folder names the space's folders", "Folders:" in failure(client.tool("folder_delete", name="Nowhere")))
     check("tab_move names the spaces when one isn't found", "Spaces:" in failure(client.tool("tab_move", tabId=spare, space="Nowhere")))
 
     # Pages can't tell an agent is there. (Console capture's Runtime domain stays off until asked;

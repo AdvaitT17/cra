@@ -280,7 +280,7 @@ struct MCPProtocolTests {
         #expect((networkTool["description"] as? String)?.contains("tab_open") == true && (networkTool["description"] as? String)?.contains("page_navigate") == true)
         #expect(MCPProtocol.validate(name: "tab_show", arguments: ["tabId": "id", "activate": true]))
         #expect(MCPProtocol.readTools.contains("page_console") && MCPProtocol.readTools.contains("page_styles") && MCPProtocol.readTools.contains("tabs_search") && !MCPProtocol.readTools.contains("page_dialog") && !MCPProtocol.readTools.contains("page_mock"))
-        #expect(MCPProtocol.tools.count == 39)
+        #expect(MCPProtocol.tools.count == 41)
         let searchTool = try #require(MCPProtocol.tools.first { $0["name"] as? String == "tabs_search" })
         let annotations = try #require(searchTool["annotations"] as? [String: Bool])
         #expect(annotations["readOnlyHint"] == true && annotations["destructiveHint"] == false)
@@ -626,6 +626,10 @@ struct MCPProtocolTests {
                 return key == "tabId" ? ["tabId": "id", "title": "Title"] : ["tabId": "id"]
             case "folder_create":
                 return ["name": "Folder"]
+            case "folder_delete":
+                return ["name": "Folder"]
+            case "folder_rename":
+                return ["name": "Folder", "newName": "Renamed"]
             case "page_mock":
                 return ["tabId": "id", "action": "set", "url": "/api"]
             case "tab_handoff":

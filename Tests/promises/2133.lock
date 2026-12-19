@@ -1,0 +1,3 @@
+#2133  Packages/CraCore/Tests/CraCoreTests/AgentFolderRemovalTests.swift::aFolderWithTabsStaysUnlessTheyMoveToToday  7a8bf42c7f4a
+#2133  Packages/CraCore/Tests/CraCoreTests/AgentFolderRemovalTests.swift::anEmptyFolderGoes  f8713e47ca07
+#2133  Packages/CraCore/Tests/CraCoreTests/AgentFolderRemovalTests.swift::nestedAndLiveFoldersStay  80a0a7692880

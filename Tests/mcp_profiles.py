@@ -207,7 +207,9 @@ try:
               ("tab_move", {"tabId": office, "space": "Home"}),
               ("tab_move", {"tabId": office, "section": "pinned", "after": home}),
               ("folder_create", {"name": "Taken", "space": "Home"}),
-              ("folder_create", {"name": "Taken", "tabIds": [office, home]}))))
+              ("folder_create", {"name": "Taken", "tabIds": [office, home]}),
+              ("folder_delete", {"name": "Taken", "space": "Home"}),
+              ("folder_rename", {"name": "Taken", "space": "Home", "newName": "Mine"}))))
     check("a refused move moves nothing", listed()[office]["section"] == "today" and listed()[office]["space"] == "Work")
     rows = eventually(lambda: value(agent.tool("history_search", query="visit"))["entries"], timeout=10)
     check("history comes only from checked profiles", any("work-visit" in r["url"] for r in rows)
