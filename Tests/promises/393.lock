@@ -26,4 +26,4 @@
 #393   Tests/AskOnPageSelectionTests.swift::selectionFindsOnceThroughEveryPanelPath  1cab26ba4550
 #393   Tests/AskOnPageSelectionTests.swift::staleSelectionCannotChangeTheNewOwner  2b4dbec3c27c
 #393   Tests/BrowserManagerLifecycleTests.swift::askOnPageQuoteCase  89183fa8a8fa
-#393   Tests/Scenarios/ask-on-page.scenario  8a9e52841bc8
+#393   Tests/Scenarios/ask-on-page.scenario  3078eb52915a

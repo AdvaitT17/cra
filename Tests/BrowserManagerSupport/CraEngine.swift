@@ -49,6 +49,8 @@ open class CraBrowser {
     public let containerView: NSView
     public var hostWindow: NSWindow?
     public var currentURL: String
+    /// The address the main frame is navigating to (CraEngine.h), nil before the first.
+    public var navigatingURL: String?
     public var currentTitle = ""
     public var isCreated = true
     public var isClosed = false

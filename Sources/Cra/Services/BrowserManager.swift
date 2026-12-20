@@ -203,6 +203,8 @@ protocol BrowserManagerDelegate: AnyObject {
     func browserManager(findState state: AskOnPage.FindState)
     /// The page `tabID` loaded after its load ended the find bar's search there (FindAfterLoad): the bar may search it again.
     func browserManager(findPageLoaded tabID: UUID)
+    /// A main-frame page committed in `tabID` at `url`: another page than the find bar's closes it (#2149).
+    func browserManager(committedPage url: String, tabID: UUID)
     func browserManagerDidLoadFormPage(_ browser: CraBrowser)
     func browserManager(findAction action: CraFindAction)
     func browserManager(download: CraDownloadInfo)
@@ -271,6 +273,7 @@ protocol BrowserManagerDelegate: AnyObject {
 
 extension BrowserManagerDelegate {
     func browserManager(findPageLoaded tabID: UUID) {}
+    func browserManager(committedPage url: String, tabID: UUID) {}
     func browserManagerDidLoadFormPage(_ browser: CraBrowser) {}
     func browserManagerProtectedVideoPromptChanged(_ tabID: UUID) {}
     func browserManagerAsksExtensionInstall(_ prompt: [String: Any], icon: NSImage?, acceptDelay: TimeInterval,
@@ -2479,6 +2482,8 @@ final class BrowserManager: NSObject, @preconcurrency CraBrowserDelegate, WebKit
             AppLinkPrompt.pageLoaded(browser)
         }
         guard let id = tabID(of: browser) else { return }
+        // The page committed is the one navigated to (redirects followed): the address shown moves to it after this.
+        if committed { delegate?.browserManager(committedPage: browser.navigatingURL ?? browser.currentURL, tabID: id) }
         // Another page starts (not the page's own address moving): its titles wait for its own visit.
         if !committed {
             if statusOwner == id { clearLinkStatus() }

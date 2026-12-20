@@ -50,12 +50,18 @@ expect-log Cra cdp Runtime.evaluate .*"value":"ask-long-fixture bounded=true"
 cra://debug?ask=What%20is%20StandBy%3F
 until-log cra://debug?askOnPage=long ask long: enabled=true canAsk=true messages=2 finished=true quotes=1 read=This page was long, so I read the first [0-9]+%\.
 
-# A genuine new document clears the captured owner and completed conversation.
+# A genuine new document clears the captured owner and completed conversation, and closes the card, as Arc's closes
+# on another page (#2149); ⌘F opens it again over the new page, empty.
 cra://navigate?url=${ORIGIN}/ask.html?n=2
 expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
 wait 1
+expect-log find bar closed: another page
 cra://debug?askOnPage=navigated
-expect-log ask navigated: enabled=true canAsk=true messages=0$
+expect-log ask navigated: enabled=true canAsk=false messages=0$
+cra://action/find
+wait 0.5
+cra://debug?askOnPage=reopened
+expect-log ask reopened: enabled=true canAsk=true messages=0$
 
 # Close uses the production close/reset route; reopening begins with an empty conversation.
 cra://debug?ask=What%20is%20StandBy%3F

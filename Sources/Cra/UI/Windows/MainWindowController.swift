@@ -656,6 +656,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
 
     /// The tab selected when the find bar opened.
     var findTabID: UUID?
+    /// The page the find bar searches in that tab: another one committing there closes the bar (#2149).
+    var findPageURL: String?
 
     /// The find bar went away because that tab was switched away from, and comes back with it.
     var findParked = false
@@ -1555,7 +1557,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         overlay.findActiveMatch = state.activeMatch
     }
 
-    /// A link loaded another page under the open find bar: the bar searches it for its words, as typing them would.
+    /// The page the find bar opens over, which another page committing in its tab closes it from (#2149).
+    func noteFindPage() {
+        findPageURL = findTabID.flatMap { id in browsers.runtimes[id]?.browser.currentURL }
+    }
+
+    /// Another page committed under the find bar (a link, a form, Back): the bar closes, as Arc's does; the same page
+    /// loaded again (a reload) keeps it (FindAfterLoad.pageClosesBar, #2149). A bar parked with its tab switched away
+    /// doesn't come back over the other page either.
+    func browserManager(committedPage url: String, tabID: UUID) {
+        guard tabID == findTabID, overlay.findVisible || findParked else { return }
+        guard FindAfterLoad.pageClosesBar(searched: findPageURL, committed: url) else { findPageURL = url; return }
+        if overlay.findVisible { hideFindBar() }
+        findParked = false
+        CraLog.note("find bar closed: another page")
+    }
+
+    /// The page loaded again under the open find bar: the bar searches it for its words, as typing them would.
     func browserManager(findPageLoaded tabID: UUID) {
         guard FindAfterLoad.searchesAgain(loaded: tabID, barShown: overlay.findVisible, barTab: findTabID,
                                           shownTab: browsers.visibleTabID, query: overlay.findQuery,
@@ -1928,6 +1946,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, BrowserM
         syncAskOnPage()
         overlay.findVisible = true
         findTabID = selectedTabID
+        noteFindPage()
         findParked = false
         // Opening finds the text again on the page in front: a fresh search, so it starts at the first match.
         if opening, !overlay.findQuery.isEmpty { find(overlay.findQuery, forward: true) }

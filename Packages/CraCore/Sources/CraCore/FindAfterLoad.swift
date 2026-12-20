@@ -32,6 +32,16 @@ public struct FindAfterLoad: Equatable, Sendable {
         searchedOn.map { $0 != navigationNow } ?? true
     }
 
+    /// Whether a page that committed in the bar's tab closes the bar, as Chrome's and so Arc's does (FindBarController ends
+    /// its session on a main-frame page that commits, unless it is a reload, #2149): another page closes it; the page
+    /// it was searching loaded again (a reload) keeps it, and the bar searches it again once it has loaded. The address's
+    /// #part is the same page. Cra kept the bar over every page a link opened.
+    public static func pageClosesBar(searched: String?, committed: String) -> Bool {
+        guard let searched else { return false }
+        func page(_ url: String) -> Substring { url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "" }
+        return page(searched) != page(committed)
+    }
+
     /// Whether the bar searches the loaded page of `tab` again: the bar is up over that tab, which is the one shown, its
     /// field holds words, and typing finds (in an Ask on Page conversation the field holds a question).
     public static func searchesAgain(loaded tab: UUID, barShown: Bool, barTab: UUID?, shownTab: UUID?, query: String,

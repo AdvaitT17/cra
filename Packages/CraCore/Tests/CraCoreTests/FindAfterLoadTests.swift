@@ -58,4 +58,18 @@ struct FindAfterLoadTests {
         #expect(FindAfterLoad.loadEndsSearch(navigationNow: 4, searchedOn: 3), "a link's page")
         #expect(FindAfterLoad.loadEndsSearch(navigationNow: 0, searchedOn: nil), "nothing known: as before, it ends")
     }
+
+    /// Another page committing under the find bar closes it, as Arc's (Chrome's FindBarController) does; Cra kept it open
+    /// over every page a link opened (#2149). The page it searches loaded again (a reload) keeps it, and so does a move
+    /// to a #part of that page.
+    @Test(.bug("https://github.com/VictorKildahl/cra/issues/2149"))
+    func anotherPageClosesTheBarAReloadKeepsIt() {
+        let a = "https://example.com/a?q=1"
+        #expect(FindAfterLoad.pageClosesBar(searched: a, committed: "https://example.com/b"), "a link to another page")
+        #expect(FindAfterLoad.pageClosesBar(searched: a, committed: "https://example.com/a?q=2"), "another query is another page")
+        #expect(!FindAfterLoad.pageClosesBar(searched: a, committed: a), "a reload")
+        #expect(!FindAfterLoad.pageClosesBar(searched: a, committed: a + "#part"), "a part of the same page")
+        #expect(!FindAfterLoad.pageClosesBar(searched: a + "#top", committed: a), "back to the page from one of its parts")
+        #expect(!FindAfterLoad.pageClosesBar(searched: nil, committed: a), "no page known: the bar stays as before")
+    }
 }

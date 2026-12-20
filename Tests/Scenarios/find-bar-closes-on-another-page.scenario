@@ -1,0 +1,28 @@
+# promise: #2149
+# Another page under the find bar (a link, a form, Back) closes the bar, as Arc's does: Chrome's FindBarController ends
+# its find session when a main-frame page commits, unless it's a reload. Cra kept the bar open over every page a link
+# opened (giladgd, 1.0.2). A move to a #part of the same page keeps it, and so does a reload (find-bar-new-page). The
+# decision is FindAfterLoad.pageClosesBar; this is the wiring.
+seed settings.json {"hasSeenImportPrompt": true, "toolbarDefaultMigrated": true}
+cra://open?url=${PAGE}?n=find-a
+expect-log loaded 127\.0\.0\.1 \(HTTP 200\)
+cra://debug?findQuery=Row
+expect-log find generation=\S+ identifier=[0-9]+ count=200 ordinal=1 final=true purpose=ordinary
+cra://debug?findBar=open
+expect-log findBar open: visible=1
+
+# A part of the same page: the bar stays.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(location.hash='part','moved')","userGesture":true}
+expect-log "value":"moved"
+wait 1
+cra://debug?findBar=part
+expect-log findBar part: visible=1
+
+# Another page, as a link in it opens: the bar closes.
+cra://debug?cdp=Runtime.evaluate&params={"expression":"(location.href='${PAGE}?n=find-b','moving')","userGesture":true}
+expect-log GET /page.html\?n=find-b HTTP/1.1
+wait 1
+expect-log find bar closed: another page
+cra://debug?findBar=another
+expect-log findBar another: visible=0
+reject-log fault:
