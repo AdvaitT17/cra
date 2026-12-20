@@ -1,0 +1,16 @@
+# promise: #2154
+# Arc names the capture in the Site Control Center and the developer bar "Capture a portion of this page", with
+# ⇧⌘2 in keycaps after it (Arc 1.178's SiteControlCenterActionButton tooltip; giladgd's recordings). Cra's said
+# "Capture this page" in the Site Control Center, with no keys, and "Capture" in the developer bar.
+budget rss=700 stalls50=10
+cra://debug?windowSize=1280x800
+cra://open?url=${PAGE}?n=capture
+wait 3
+cra://debug?siteControls=1
+wait 1
+cra://debug?siteControlsRead=tips
+expect-log site controls tips tips: Share\[\] \| \S[^|]*\| Capture a portion of this page\[⇧ ⌘ 2\] \| Capture the full page\[\]$
+cra://action/toggleDeveloperMode
+wait 3
+cra://debug?barTip=capture
+expect-log bar tip capture: Capture a portion of this page \[⇧ ⌘ 2\]$

@@ -426,6 +426,8 @@ final class PaneToolbarView: NSView {
     func debugPressDeveloperGlyph() -> String { urlButton.debugPressDeveloperGlyph() }
     /// cra://debug?developerBar: the developer bar's glyph, its hover, the URL's font and tooltip (#1731).
     func debugDeveloperBar() -> String { urlButton.debugDeveloperBar() }
+    /// Scenarios (#2154): a button's tooltip by its id ("capture"), "none" when the bar has no such button.
+    func debugButtonTip(_ id: String) -> String { buttons[id]?.debugTip ?? "none" }
 
     /// Scenarios (#944): the symbol on the bar's extensions button, and that button pressed.
     /// For scenarios (#1733): the ↻ glyph, "double-headed" for Refresh (Ignore Cache).
@@ -589,7 +591,7 @@ final class PaneToolbarView: NSView {
                     bar.actions.performAction("capturePortrait")
                 }
             case .capture:
-                return glyph("capture", "camera", help: "Capture (⇧⌘2)", width: 28) { $0.actions.performAction("capturePage") }
+                return glyph("capture", "camera", help: "Capture a portion of this page (⇧⌘2)", width: 28) { $0.actions.performAction("capturePage") }
             case .console:
                 return glyph("console", "terminal", help: "Toggle Console (⌥⌘J)", width: 28) { $0.actions.performAction("jsConsole") }
             case .network:
@@ -1031,6 +1033,8 @@ final class ToolbarGlyphButton: NSView {
     private var shown: (String?, NSImage?, CGFloat, NSColor, Bool, NSFont.Weight)?
     /// The symbol it shows, for scenarios.
     var debugSymbol: String { shown?.0 ?? "-" }
+    /// Scenarios (#2154): the tooltip's text and its keycaps, "Capture a portion of this page [⇧ ⌘ 2]".
+    var debugTip: String { tip.map { "\($0.text) [\($0.keys.joined(separator: " "))]" } ?? "none" }
     /// Scenarios (#1742): "<symbol> <w>x<h>", the glyph and the size of the image it draws.
     var debugGlyph: String {
         let size = imageView.image?.size ?? .zero

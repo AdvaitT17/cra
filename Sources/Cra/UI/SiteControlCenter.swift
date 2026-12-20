@@ -183,7 +183,8 @@ final class SiteControlCenterView: NSView {
         let share = actions.share
         let second: (String, String, () -> Void) = actions.newBoost.map { (BoostGlyph.symbol, "New Boost", $0) } ?? ("link", "Copy URL", actions.copyURL)
         for (i, (symbol, help, run)) in [("square.and.arrow.up", "Share", {}), second,
-                                         ("camera", "Capture this page", actions.capture),
+                                         // Arc's names (its SiteControlCenterActionButton tooltips); the capture's shortcut in keycaps (#2154).
+                                         ("camera", "Capture a portion of this page (⇧⌘2)", actions.capture),
                                          ("text.viewfinder", "Capture the full page", actions.captureFullPage)].enumerated() {
             let b = SiteActionButton(symbol: symbol, help: help, colors: colors, action: run)
             if i == 0 { b.onClick = { [weak b] in if let b { share(b) } } }
@@ -660,6 +661,8 @@ private final class SiteActionButton: SiteHoverView {
     private let highlightMask = CAShapeLayer()
     private let outline = CAShapeLayer()
     private let glyph = NSImageView()
+    /// The tooltip: its text and the keycaps after it (debugRead's "site controls tips").
+    private(set) var tip: ArcTooltipAnchorView?
 
     init(symbol: String, help: String, colors: SiteControlCenterColors, action: @escaping () -> Void) {
         self.colors = colors
@@ -685,9 +688,9 @@ private final class SiteActionButton: SiteHoverView {
         glyph.contentTintColor = colors.text
         glyph.imageScaling = .scaleNone
         addSubview(glyph)
-        _ = ArcTooltipAnchorView.attach(to: self, help: help)
+        tip = ArcTooltipAnchorView.attach(to: self, help: help)
         setAccessibilityElement(true)
-        setAccessibilityLabel(help)
+        setAccessibilityLabel(ArcTooltipLabel.split(help).0)
         setAccessibilityRole(.button)
         refresh()
     }
@@ -1236,6 +1239,21 @@ final class SiteControlCenterPopover: NSObject, NSPopoverDelegate {
         }
         scalesOf(root)
         CraLog.note("site controls scale \(label): \(scales.joined(separator: " | "))")
+        // Each action button's tooltip and its keycaps, as Arc's show the shortcut (#2154).
+        var tips: [String] = []
+        func tipsOf(_ v: NSView) {
+            if let b = v as? SiteActionButton { tips.append("\(b.tip?.text ?? "none")[\(b.tip?.keys.joined(separator: " ") ?? "")]") }
+            v.subviews.forEach(tipsOf)
+        }
+        tipsOf(root)
+        CraLog.note("site controls tips \(label): \(tips.joined(separator: " | "))")
+        // label tip<n>: the nth action button's tooltip shown, as the pointer resting on it shows it (pictures, #2154).
+        if label.hasPrefix("tip"), let n = Int(label.dropFirst(3)) {
+            var buttons: [SiteActionButton] = []
+            func collect(_ v: NSView) { if let b = v as? SiteActionButton { buttons.append(b) }; v.subviews.forEach(collect) }
+            collect(root)
+            if buttons.indices.contains(n), let tip = buttons[n].tip { _ = ArcTooltipController.shared.debugShow(for: tip) }
+        }
         // The colours a light popover takes from the space (#1215).
         if let colours = (root as? SiteControlCenterView)?.debugColours { CraLog.note("site controls colours \(label): \(colours)") }
         // The extension ⌘E's picker rings (#709), under the read's label.
